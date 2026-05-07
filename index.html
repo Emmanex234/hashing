@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CryptoKit — Hash, Encrypt & Decrypt</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;800&display=swap" rel="stylesheet"/>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Syne', 'sans-serif'],
+            mono: ['Space Mono', 'monospace'],
+          },
+          colors: {
+            ink: '#0a0a0f',
+            paper: '#f0ede8',
+            acid: '#c8ff00',
+            neon: '#00ffc8',
+            coral: '#ff5c5c',
+            muted: '#888880',
+          },
+          animation: {
+            'slide-in': 'slideIn 0.3s ease forwards',
+            'pulse-fast': 'pulse 0.8s ease infinite',
+          },
+          keyframes: {
+            slideIn: {
+              from: { opacity: 0, transform: 'translateY(8px)' },
+              to: { opacity: 1, transform: 'translateY(0)' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { background-color: #0a0a0f; }
+
+    .tab-btn { position: relative; }
+    .tab-btn::after {
+      content: '';
+      position: absolute;
+      bottom: -2px; left: 0; right: 0;
+      height: 2px;
+      background: #c8ff00;
+      transform: scaleX(0);
+      transition: transform 0.2s ease;
+    }
+    .tab-btn.active::after { transform: scaleX(1); }
+    .tab-btn.active { color: #c8ff00; }
+
+    .result-box {
+      background: rgba(200,255,0,0.04);
+      border: 1px solid rgba(200,255,0,0.15);
+    }
+    .result-box:hover {
+      border-color: rgba(200,255,0,0.35);
+    }
+
+    textarea, input[type="text"], input[type="password"], select {
+      background: rgba(255,255,255,0.04) !important;
+      border: 1px solid rgba(255,255,255,0.1) !important;
+      color: #f0ede8 !important;
+      outline: none !important;
+      transition: border-color 0.2s;
+    }
+    textarea:focus, input:focus, select:focus {
+      border-color: rgba(200,255,0,0.5) !important;
+      box-shadow: 0 0 0 2px rgba(200,255,0,0.07) !important;
+    }
+    select option { background: #1a1a22; }
+
+    .btn-primary {
+      background: #c8ff00;
+      color: #0a0a0f;
+      font-family: 'Space Mono', monospace;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      transition: all 0.15s ease;
+    }
+    .btn-primary:hover {
+      background: #d9ff33;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 20px rgba(200,255,0,0.25);
+    }
+    .btn-primary:active { transform: translateY(0); }
+
+    .btn-secondary {
+      background: rgba(255,255,255,0.06);
+      color: #f0ede8;
+      border: 1px solid rgba(255,255,255,0.1);
+      font-family: 'Space Mono', monospace;
+      transition: all 0.15s ease;
+    }
+    .btn-secondary:hover {
+      background: rgba(255,255,255,0.1);
+      border-color: rgba(255,255,255,0.2);
+    }
+
+    .badge {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.65rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .grid-pattern {
+      background-image: linear-gradient(rgba(200,255,0,0.03) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(200,255,0,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    .copy-toast {
+      transition: opacity 0.3s, transform 0.3s;
+    }
+
+    .panel { animation: slideIn 0.3s ease forwards; }
+
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(255,255,255,0.03); }
+    ::-webkit-scrollbar-thumb { background: rgba(200,255,0,0.2); border-radius: 3px; }
+  </style>
+</head>
+<body class="grid-pattern min-h-screen text-paper font-display">
+
+  <!-- Header -->
+  <header class="border-b border-white/8 px-6 py-5 flex items-center justify-between max-w-4xl mx-auto w-full">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded bg-acid flex items-center justify-center">
+        <svg class="w-4 h-4 text-ink" fill="currentColor" viewBox="0 0 20 20">
+          <path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/>
+        </svg>
+      </div>
+      <span class="font-display font-extrabold text-xl tracking-tight text-paper">CryptoKit</span>
+    </div>
+    <span class="badge text-muted border border-white/10 px-2 py-1 rounded">v1.0</span>
+  </header>
+
+  <main class="max-w-4xl mx-auto w-full px-6 py-10">
+
+    <!-- Tagline -->
+    <div class="mb-10">
+      <h1 class="font-display font-extrabold text-4xl sm:text-5xl leading-tight mb-2">
+        Hash. Encrypt.<br/><span class="text-acid">Decrypt.</span>
+      </h1>
+      <p class="text-muted font-mono text-sm">All operations run locally — nothing leaves your browser.</p>
+    </div>
+
+    <!-- Tabs -->
+    <div class="flex gap-6 border-b border-white/10 mb-8">
+      <button class="tab-btn active pb-3 font-display font-semibold text-sm tracking-wide transition-colors" onclick="switchTab('hash', this)">Hash</button>
+      <button class="tab-btn pb-3 font-display font-semibold text-sm tracking-wide text-muted transition-colors" onclick="switchTab('encrypt', this)">Encrypt</button>
+      <button class="tab-btn pb-3 font-display font-semibold text-sm tracking-wide text-muted transition-colors" onclick="switchTab('decrypt', this)">Decrypt</button>
+    </div>
+
+    <!-- HASH PANEL -->
+    <div id="panel-hash" class="panel space-y-5">
+      <div>
+        <label class="block badge text-muted mb-2">Input Text</label>
+        <textarea id="hash-input" rows="4" placeholder="Enter text to hash..." class="w-full rounded-lg px-4 py-3 font-mono text-sm resize-none"></textarea>
+      </div>
+      <div>
+        <label class="block badge text-muted mb-2">Algorithm</label>
+        <select id="hash-algo" class="w-full rounded-lg px-4 py-3 font-mono text-sm cursor-pointer">
+          <option value="MD5">MD5</option>
+          <option value="SHA1">SHA-1</option>
+          <option value="SHA256" selected>SHA-256</option>
+          <option value="SHA512">SHA-512</option>
+          <option value="SHA3">SHA-3</option>
+          <option value="RIPEMD160">RIPEMD-160</option>
+        </select>
+      </div>
+      <button class="btn-primary w-full py-3 rounded-lg text-sm" onclick="doHash()">
+        Generate Hash →
+      </button>
+      <div id="hash-result" class="hidden result-box rounded-lg p-4 animate-slide-in">
+        <div class="flex items-center justify-between mb-2">
+          <span class="badge text-neon">Result</span>
+          <button onclick="copyResult('hash-output')" class="btn-secondary px-3 py-1 rounded text-xs">Copy</button>
+        </div>
+        <p id="hash-output" class="font-mono text-sm text-acid break-all leading-relaxed"></p>
+      </div>
+    </div>
+
+    <!-- ENCRYPT PANEL -->
+    <div id="panel-encrypt" class="panel hidden space-y-5">
+      <div>
+        <label class="block badge text-muted mb-2">Plaintext</label>
+        <textarea id="enc-input" rows="4" placeholder="Enter text to encrypt..." class="w-full rounded-lg px-4 py-3 font-mono text-sm resize-none"></textarea>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block badge text-muted mb-2">Secret Key</label>
+          <input type="password" id="enc-key" placeholder="Enter secret key..." class="w-full rounded-lg px-4 py-3 font-mono text-sm"/>
+        </div>
+        <div>
+          <label class="block badge text-muted mb-2">Algorithm</label>
+          <select id="enc-algo" class="w-full rounded-lg px-4 py-3 font-mono text-sm cursor-pointer">
+            <option value="AES" selected>AES</option>
+            <option value="DES">DES</option>
+            <option value="TripleDES">Triple DES</option>
+            <option value="Rabbit">Rabbit</option>
+            <option value="RC4">RC4</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn-primary w-full py-3 rounded-lg text-sm" onclick="doEncrypt()">
+        Encrypt →
+      </button>
+      <div id="enc-result" class="hidden result-box rounded-lg p-4">
+        <div class="flex items-center justify-between mb-2">
+          <span class="badge text-neon">Ciphertext</span>
+          <button onclick="copyResult('enc-output')" class="btn-secondary px-3 py-1 rounded text-xs">Copy</button>
+        </div>
+        <p id="enc-output" class="font-mono text-sm text-acid break-all leading-relaxed"></p>
+      </div>
+      <div id="enc-error" class="hidden bg-coral/10 border border-coral/30 rounded-lg px-4 py-3">
+        <p id="enc-error-msg" class="font-mono text-sm text-coral"></p>
+      </div>
+    </div>
+
+    <!-- DECRYPT PANEL -->
+    <div id="panel-decrypt" class="panel hidden space-y-5">
+      <div>
+        <label class="block badge text-muted mb-2">Ciphertext</label>
+        <textarea id="dec-input" rows="4" placeholder="Paste encrypted text here..." class="w-full rounded-lg px-4 py-3 font-mono text-sm resize-none"></textarea>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block badge text-muted mb-2">Secret Key</label>
+          <input type="password" id="dec-key" placeholder="Enter secret key..." class="w-full rounded-lg px-4 py-3 font-mono text-sm"/>
+        </div>
+        <div>
+          <label class="block badge text-muted mb-2">Algorithm</label>
+          <select id="dec-algo" class="w-full rounded-lg px-4 py-3 font-mono text-sm cursor-pointer">
+            <option value="AES" selected>AES</option>
+            <option value="DES">DES</option>
+            <option value="TripleDES">Triple DES</option>
+            <option value="Rabbit">Rabbit</option>
+            <option value="RC4">RC4</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn-primary w-full py-3 rounded-lg text-sm" onclick="doDecrypt()">
+        Decrypt →
+      </button>
+      <div id="dec-result" class="hidden result-box rounded-lg p-4">
+        <div class="flex items-center justify-between mb-2">
+          <span class="badge text-neon">Plaintext</span>
+          <button onclick="copyResult('dec-output')" class="btn-secondary px-3 py-1 rounded text-xs">Copy</button>
+        </div>
+        <p id="dec-output" class="font-mono text-sm text-acid break-all leading-relaxed"></p>
+      </div>
+      <div id="dec-error" class="hidden bg-coral/10 border border-coral/30 rounded-lg px-4 py-3">
+        <p id="dec-error-msg" class="font-mono text-sm text-coral"></p>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="max-w-4xl mx-auto w-full px-6 pb-10 text-center">
+    <p class="font-mono text-xs text-muted">Powered by CryptoJS · Runs entirely in-browser · No data transmitted</p>
+  </footer>
+
+  <!-- Copy Toast -->
+  <div id="toast" class="copy-toast fixed bottom-6 left-1/2 -translate-x-1/2 bg-acid text-ink font-mono text-xs font-bold px-4 py-2 rounded-full opacity-0 pointer-events-none">
+    ✓ Copied to clipboard
+  </div>
+
+  <script>
+    // --- Tab Switching ---
+    function switchTab(name, btn) {
+      document.querySelectorAll('[id^="panel-"]').forEach(p => p.classList.add('hidden'));
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.remove('active');
+        b.classList.add('text-muted');
+      });
+      document.getElementById('panel-' + name).classList.remove('hidden');
+      btn.classList.add('active');
+      btn.classList.remove('text-muted');
+    }
+
+    // --- Hash ---
+    function doHash() {
+      const input = document.getElementById('hash-input').value;
+      const algo = document.getElementById('hash-algo').value;
+      if (!input.trim()) { alert('Please enter some text to hash.'); return; }
+      let result;
+      switch (algo) {
+        case 'MD5': result = CryptoJS.MD5(input); break;
+        case 'SHA1': result = CryptoJS.SHA1(input); break;
+        case 'SHA256': result = CryptoJS.SHA256(input); break;
+        case 'SHA512': result = CryptoJS.SHA512(input); break;
+        case 'SHA3': result = CryptoJS.SHA3(input); break;
+        case 'RIPEMD160': result = CryptoJS.RIPEMD160(input); break;
+        default: result = CryptoJS.SHA256(input);
+      }
+      document.getElementById('hash-output').textContent = result.toString();
+      document.getElementById('hash-result').classList.remove('hidden');
+    }
+
+    // --- Encrypt ---
+    function doEncrypt() {
+      const input = document.getElementById('enc-input').value;
+      const key = document.getElementById('enc-key').value;
+      const algo = document.getElementById('enc-algo').value;
+      hideError('enc');
+      if (!input.trim()) { showError('enc', 'Plaintext cannot be empty.'); return; }
+      if (!key.trim()) { showError('enc', 'Secret key cannot be empty.'); return; }
+      try {
+        let encrypted;
+        switch (algo) {
+          case 'AES': encrypted = CryptoJS.AES.encrypt(input, key); break;
+          case 'DES': encrypted = CryptoJS.DES.encrypt(input, key); break;
+          case 'TripleDES': encrypted = CryptoJS.TripleDES.encrypt(input, key); break;
+          case 'Rabbit': encrypted = CryptoJS.Rabbit.encrypt(input, key); break;
+          case 'RC4': encrypted = CryptoJS.RC4.encrypt(input, key); break;
+        }
+        document.getElementById('enc-output').textContent = encrypted.toString();
+        document.getElementById('enc-result').classList.remove('hidden');
+      } catch(e) {
+        showError('enc', 'Encryption failed: ' + e.message);
+      }
+    }
+
+    // --- Decrypt ---
+    function doDecrypt() {
+      const input = document.getElementById('dec-input').value;
+      const key = document.getElementById('dec-key').value;
+      const algo = document.getElementById('dec-algo').value;
+      hideError('dec');
+      if (!input.trim()) { showError('dec', 'Ciphertext cannot be empty.'); return; }
+      if (!key.trim()) { showError('dec', 'Secret key cannot be empty.'); return; }
+      try {
+        let decrypted;
+        switch (algo) {
+          case 'AES': decrypted = CryptoJS.AES.decrypt(input, key); break;
+          case 'DES': decrypted = CryptoJS.DES.decrypt(input, key); break;
+          case 'TripleDES': decrypted = CryptoJS.TripleDES.decrypt(input, key); break;
+          case 'Rabbit': decrypted = CryptoJS.Rabbit.decrypt(input, key); break;
+          case 'RC4': decrypted = CryptoJS.RC4.decrypt(input, key); break;
+        }
+        const result = decrypted.toString(CryptoJS.enc.Utf8);
+        if (!result) throw new Error('Invalid key or corrupted ciphertext.');
+        document.getElementById('dec-output').textContent = result;
+        document.getElementById('dec-result').classList.remove('hidden');
+      } catch(e) {
+        showError('dec', 'Decryption failed: ' + e.message);
+        document.getElementById('dec-result').classList.add('hidden');
+      }
+    }
+
+    // --- Helpers ---
+    function showError(prefix, msg) {
+      document.getElementById(prefix + '-error-msg').textContent = msg;
+      document.getElementById(prefix + '-error').classList.remove('hidden');
+    }
+    function hideError(prefix) {
+      document.getElementById(prefix + '-error').classList.add('hidden');
+    }
+
+    function copyResult(id) {
+      const text = document.getElementById(id).textContent;
+      navigator.clipboard.writeText(text).then(() => {
+        const toast = document.getElementById('toast');
+        toast.style.opacity = '1';
+        setTimeout(() => toast.style.opacity = '0', 1800);
+      });
+    }
+
+    // Live hash preview
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('hash-input').addEventListener('input', () => {
+        if (document.getElementById('hash-result').classList.contains('hidden')) return;
+        doHash();
+      });
+    });
+  </script>
+</body>
+</html>
